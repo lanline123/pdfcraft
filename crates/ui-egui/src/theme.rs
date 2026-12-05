@@ -361,8 +361,14 @@ fn font_definitions_for_platform(prefer_hans: bool, platform: FontPolicyPlatform
         };
         fonts.font_data.insert(name.to_owned(), Arc::new(data));
     };
-    // Shared with typed signatures' fallback glyphs, so the font is embedded once.
-    add(&mut fonts, "Inter", pdfcraft_fonts::INTER_REGULAR);
+    // Shared with typed signatures' fallback glyphs, so the face is resolved once. Resolved
+    // from the system in this fork (it was welded in); on a machine with no Latin face the
+    // family entry below simply has no data and egui falls back as it does for any
+    // missing family.
+    let inter = pdfcraft_fonts::inter_regular();
+    if !inter.is_empty() {
+        add(&mut fonts, "Inter", inter);
+    }
     add(&mut fonts, "Inter-Medium", include_bytes!("../../../assets/fonts/Inter-Medium.ttf"));
     add(&mut fonts, "Inter-SemiBold", include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"));
     add(&mut fonts, "JetBrainsMono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));

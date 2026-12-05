@@ -485,7 +485,7 @@ mod tests {
     /// glyphs where the exporter's order has a Thai mark or a mark-like alternate take no
     /// advance, the others 500 units.
     fn thai_ordered_program() -> Vec<u8> {
-        let mut program = crate::script::INTER_REGULAR.to_vec();
+        let mut program = crate::script::inter_regular().to_vec();
         for gid in 214..=368usize {
             let mark = match gid {
                 214..=298 => is_thai_mark(char::from_u32(gid as u32 + if gid <= 271 { 0xd2b } else { 0xd2f }).unwrap()),

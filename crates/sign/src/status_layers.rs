@@ -21,7 +21,7 @@ use std::rc::Rc;
 use pdfcraft_content::{Op, num, serialize_ops, string};
 use pdfcraft_cos::{Dict, Document, ObjRef, Object, PdfString, Stream};
 use pdfcraft_fonts::source_shaping::ShapedRun;
-use pdfcraft_fonts::{INTER_REGULAR, embedding, first_non_win_ansi, helvetica_width, win_ansi};
+use pdfcraft_fonts::{embedding, first_non_win_ansi, helvetica_width, inter_regular, win_ansi};
 
 use crate::pdf::{SignatureInfo, Status, walk_sig_fields};
 
@@ -133,7 +133,10 @@ fn script_of(words: &[&str]) -> Option<&'static str> {
 fn face_for(script: Option<&str>, words: &[&str]) -> Option<&'static [u8]> {
     let draws = |bytes: &[u8]| words.iter().all(|w| embedding::covers(bytes, w));
     let faces = match script {
-        None => return draws(INTER_REGULAR).then_some(INTER_REGULAR),
+        None => {
+            let bytes = inter_regular();
+            return draws(bytes).then_some(bytes);
+        }
         // Sans first, like the other captions.
         Some("Jpan") => pdfcraft_fonts::document_japanese_fonts_for_style(false, false),
         Some("Arab") => pdfcraft_fonts::document_arabic_font().into_iter().collect(),
@@ -565,7 +568,7 @@ fn caption(doc: &mut Document, face: &mut Face, status: Status, bbox: &[f64; 4])
         Font::Outlined { bytes, rtl } => {
             return outlined_caption(bytes, words, *rtl, bbox).unwrap_or_else(|| helvetica_caption(english(status), bbox));
         }
-        Font::Inter { shaped } => shaped.entry(status).or_insert_with(|| shape_caption(doc, INTER_REGULAR, "Inter", words)).as_ref(),
+        Font::Inter { shaped } => shaped.entry(status).or_insert_with(|| shape_caption(doc, inter_regular(), "Inter", words)).as_ref(),
     };
     let Some((font, run)) = shaped else { return helvetica_caption(english(status), bbox) };
     let resources = caption_resources(font.clone());

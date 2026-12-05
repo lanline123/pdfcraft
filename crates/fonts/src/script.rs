@@ -1,14 +1,40 @@
-//! Typed signatures and bounded glyph outlines from approved fonts (bundled, or craft-fonts).
+//! Typed signatures and bounded glyph outlines from approved fonts (system-resolved, or craft-fonts).
+
+use std::sync::OnceLock;
 
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::{DrawSettings, OutlinePen};
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 
-static FONT: &[u8] = include_bytes!("../../../assets/fonts/DancingScript.ttf");
+/// The script face for typed signatures, resolved from the system at
+/// runtime (qimu fork patch: upstream welded Dancing Script in with
+/// `include_bytes!`; see [`crate::system`]). `None` when no script face is
+/// installed — the caller then draws with the Latin face alone.
+fn script_font() -> Option<&'static [u8]> {
+    static FACE: OnceLock<Option<&'static [u8]>> = OnceLock::new();
+    *FACE.get_or_init(|| crate::system::system_face(crate::system::SCRIPT_FAMILIES, crate::system::Want::Regular).map(|face| face.bytes))
+}
 
-/// Inter Regular, the interface font. Typed signatures fall back to it, slanted, for characters
-/// the script font lacks (Dancing Script is Latin and Vietnamese only: no Cyrillic or Greek).
-pub static INTER_REGULAR: &[u8] = include_bytes!("../../../assets/fonts/Inter-Regular.ttf");
+/// The primary face a typed signature is drawn with: a script face where
+/// one is installed, else the Latin face (a plainer hand, but the signature
+/// still draws). `None` only when the machine has neither.
+fn primary_font() -> Option<&'static [u8]> {
+    script_font().or_else(|| {
+        let latin = inter_regular();
+        if latin.is_empty() { None } else { Some(latin) }
+    })
+}
+
+/// The Latin regular face (Inter where installed), resolved from the
+/// system at runtime (qimu fork patch: this was the welded
+/// `INTER_REGULAR` byte string). Typed signatures fall back to it, slanted,
+/// for characters the script font lacks (script faces are Latin-only: no
+/// Cyrillic or Greek). An empty slice on a machine with no Latin face
+/// installed; every use parses it with `FontRef::new` and degrades.
+pub fn inter_regular() -> &'static [u8] {
+    static FACE: OnceLock<&'static [u8]> = OnceLock::new();
+    FACE.get_or_init(|| crate::system::system_face(crate::system::LATIN_FAMILIES, crate::system::Want::Regular).map_or(&[], |face| face.bytes))
+}
 
 /// Forward slant of fallback glyphs in a typed signature (about 12°), so they lean like the script.
 const FALLBACK_SLANT: f64 = 0.21;
@@ -207,9 +233,9 @@ pub(crate) fn bounded_outline(font: &FontRef, gid: GlyphId, width: f64) -> Resul
 /// signatures nor its Inter fallback has a glyph for: [`script_outline`] would leave it out.
 /// `None` when they can draw all of them.
 pub fn script_missing(text: &str) -> Option<char> {
-    let font = FontRef::new(FONT).ok()?;
+    let font = FontRef::new(primary_font()?).ok()?;
     let charmap = font.charmap();
-    let fallback = FontRef::new(INTER_REGULAR).ok();
+    let fallback = FontRef::new(inter_regular()).ok();
     let fallback_map = fallback.as_ref().map(|f| f.charmap());
     text.chars().find(|c| !c.is_whitespace() && charmap.map(*c).is_none() && fallback_map.as_ref().and_then(|m| m.map(*c)).is_none())
 }
@@ -222,7 +248,8 @@ pub fn script_outline(text: &str) -> ScriptOutline {
     if text.chars().take(MAX_SIGNATURE_CHARS + 1).count() > MAX_SIGNATURE_CHARS {
         return ScriptOutline::default();
     }
-    let Ok(font) = FontRef::new(FONT) else { return ScriptOutline::default() };
+    let Some(primary) = primary_font() else { return ScriptOutline::default() };
+    let Ok(font) = FontRef::new(primary) else { return ScriptOutline::default() };
     let loc = LocationRef::default();
     let metrics = font.metrics(Size::unscaled(), loc);
     let scale = 1.0 / metrics.units_per_em.max(1) as f64;
@@ -230,7 +257,7 @@ pub fn script_outline(text: &str) -> ScriptOutline {
     let glyphs = font.outline_glyphs();
     let advances = font.glyph_metrics(Size::unscaled(), loc);
     // The fallback face, scaled so its capitals are as tall as the script's.
-    let fallback = FontRef::new(INTER_REGULAR).ok().map(|f| {
+    let fallback = FontRef::new(inter_regular()).ok().map(|f| {
         let m = f.metrics(Size::unscaled(), loc);
         let em = 1.0 / m.units_per_em.max(1) as f64;
         let ratio = match (metrics.cap_height, m.cap_height) {

@@ -242,7 +242,7 @@ fn a_whole_line_under_a_mark_goes_even_without_widths() {
         stream("", [b"BT /F1 10 Tf 10 100 Td (".as_slice(), text, b") Tj ET"].concat()),
         font.as_bytes().to_vec(),
         b"<< /Type /FontDescriptor /FontName /HouseMono /Flags 32 /Ascent 900 /Descent -200 /FontFile2 7 0 R >>".to_vec(),
-        stream(&format!("/Length1 {}", pdfcraft_fonts::INTER_REGULAR.len()), pdfcraft_fonts::INTER_REGULAR),
+        stream(&format!("/Length1 {}", pdfcraft_fonts::inter_regular().len()), pdfcraft_fonts::inter_regular()),
     ]);
     // Inter draws these 21 narrow glyphs in about 60 pt; Courier's guess would need 126.
     let line = [5.0, 95.0, 90.0, 112.0];

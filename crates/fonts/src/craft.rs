@@ -152,22 +152,40 @@ pub fn document_japanese_fonts_for_style(serif: bool, bold: bool) -> Vec<&'stati
     document_faces(CRAFT_FONTS, serif, bold)
 }
 
-/// The scripts the bundled Inter faces are for.
+/// The scripts the Latin document faces are for.
 static LATIN_SCRIPTS: &[&str] = &["Latn", "Cyrl", "Grek"];
 
-/// The bundled Latin document faces (`assets/fonts`, OFL): every build has them, unlike
-/// craft-fonts. The Japanese faces carry only part of the Cyrillic (`привет` yes, Uzbek `қизил`
-/// and Kazakh `әже` no), so letters like қ, ғ, ҳ, ә, ө, ү, ұ and һ have no face at all without
-/// these.
-static INTER_REGULAR_FACE: CraftFont =
-    CraftFont { family: "Inter", style: "Regular", scripts: LATIN_SCRIPTS, bytes: include_bytes!("../../../assets/fonts/Inter-Regular.ttf") };
-static INTER_SEMIBOLD_FACE: CraftFont =
-    CraftFont { family: "Inter", style: "SemiBold", scripts: LATIN_SCRIPTS, bytes: include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf") };
+/// The Latin document face, resolved from the system at runtime (qimu fork
+/// patch: upstream welded Inter Regular/SemiBold in with `include_bytes!`;
+/// see [`crate::system`]). The Japanese faces carry only part of the
+/// Cyrillic (`привет` yes, Uzbek `қизил` and Kazakh `әже` no), so letters
+/// like қ, ғ, ҳ, ә, ө, ү, ұ and һ have no face at all without a Latin face —
+/// the resolved face carries them the same way Inter did. `None` on a
+/// machine with no Latin face installed; callers already work without one
+/// (they fall back to the standard-14 metrics and the remaining faces).
+fn latin_face(bold: bool) -> Option<&'static CraftFont> {
+    use std::sync::OnceLock;
+    static REGULAR: OnceLock<Option<CraftFont>> = OnceLock::new();
+    static SEMIBOLD: OnceLock<Option<CraftFont>> = OnceLock::new();
+    let cell = if bold { &SEMIBOLD } else { &REGULAR };
+    cell.get_or_init(|| {
+        let want = if bold { crate::system::Want::SemiBold } else { crate::system::Want::Regular };
+        crate::system::system_face(crate::system::LATIN_FAMILIES, want).map(|face| CraftFont {
+            family: face.family,
+            style: face.style,
+            scripts: LATIN_SCRIPTS,
+            bytes: face.bytes,
+        })
+    })
+    .as_ref()
+}
 
-/// The face for Latin, Greek and Cyrillic text written into PDFs: the bundled Inter Regular, or
-/// SemiBold for bold text. Present in every build, crafted ones included.
+/// The face for Latin, Greek and Cyrillic text written into PDFs: the
+/// system-resolved Latin face (Inter where installed, else Arial /
+/// Liberation Sans / DejaVu Sans / Segoe UI), in its SemiBold-or-bold
+/// weight for bold text. Empty on a machine with no Latin face installed.
 pub fn document_latin_fonts(bold: bool) -> Vec<&'static CraftFont> {
-    vec![if bold { &INTER_SEMIBOLD_FACE } else { &INTER_REGULAR_FACE }]
+    latin_face(bold).into_iter().collect()
 }
 
 fn document_face(faces: &[CraftFont], serif: bool, bold: bool) -> Option<&CraftFont> {
@@ -343,13 +361,22 @@ mod tests {
     /// CRAFT_FONTS_DIR (#2593).
     #[test]
     fn latin_faces_carry_the_letters_the_japanese_faces_lack() {
+        // The Latin face is resolved from the system now (qimu fork patch):
+        // a machine with no Latin face installed has nothing to check, the
+        // same skip the CRAFT_FONTS tests below make for their input.
+        if document_latin_fonts(false).is_empty() {
+            eprintln!("no system Latin face installed: nothing to check");
+            return;
+        }
         for face in document_latin_fonts(false).into_iter().chain(document_latin_fonts(true)) {
             for ch in ['қ', 'ғ', 'ҳ', 'ә', 'ө', 'ү', 'ұ', 'һ', 'ї', 'є', 'ґ', 'ё', 'α', 'β', 'γ', '≥', '≈'] {
                 assert!(crate::japanese_glyph_from(face, ch).is_ok(), "{} has no {ch}", face.name());
             }
         }
         assert_eq!(document_latin_fonts(false)[0].style, "Regular");
-        assert_eq!(document_latin_fonts(true)[0].style, "SemiBold");
+        // The bold request resolves the family's SemiBold where it exists
+        // (Inter), else its Bold (Arial, Liberation Sans, DejaVu Sans).
+        assert!(matches!(document_latin_fonts(true)[0].style, "SemiBold" | "Bold"));
     }
 
     #[test]

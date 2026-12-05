@@ -21,6 +21,7 @@ mod shaping;
 pub mod source_shaping;
 mod std14;
 mod std14_metrics;
+mod system;
 pub use craft::{
     CRAFT_FONTS, CraftFont, SHIPPORI_MINCHO, document_arabic_font, document_devanagari_font, document_hebrew_font, document_japanese_font,
     document_japanese_font_for_style, document_japanese_fonts_for_style, document_latin_fonts, document_thai_font, ui_arabic_fonts, ui_chinese_fonts,
@@ -28,7 +29,7 @@ pub use craft::{
 };
 pub use plan::{MAX_PLAN_GLYPHS, MAX_TYPE3_GLYPHS, PlannedType3, TextPlan};
 pub use script::{
-    GlyphError, GlyphOutline, INTER_REGULAR, MAX_SIGNATURE_CHARS, ScriptOutline, craft_glyph, face_has, japanese_glyph, japanese_glyph_from,
+    GlyphError, GlyphOutline, MAX_SIGNATURE_CHARS, ScriptOutline, craft_glyph, face_has, inter_regular, japanese_glyph, japanese_glyph_from,
     script_missing, script_outline,
 };
 pub use shaping::{
@@ -60,7 +61,7 @@ pub fn cjk_width(s: &str, size: f64) -> f64 {
 /// Approximate advance of `s` in Inter Regular at `size` points.
 pub fn inter_width(s: &str, size: f64) -> f64 {
     use skrifa::MetadataProvider as _;
-    let Ok(font) = skrifa::FontRef::new(INTER_REGULAR) else { return helvetica_width(s, size) };
+    let Ok(font) = skrifa::FontRef::new(inter_regular()) else { return helvetica_width(s, size) };
     let loc = skrifa::instance::LocationRef::default();
     let upem = font.metrics(skrifa::instance::Size::unscaled(), loc).units_per_em.max(1) as f64;
     let scale = size / upem;

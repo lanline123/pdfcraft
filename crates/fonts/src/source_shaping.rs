@@ -168,7 +168,7 @@ mod tests {
     /// Latin don't position Thai.
     #[test]
     fn thai_layout_counts_only_the_script_the_shaper_selects() {
-        let mut bytes = crate::script::INTER_REGULAR.to_vec();
+        let mut bytes = crate::script::inter_regular().to_vec();
         // Inter's DFLT becomes a `thai` script whose default language system has no features;
         // its latn script keeps `mark` and `mkmk`.
         retag_script(&mut bytes, b"DFLT", b"thai");
@@ -185,7 +185,7 @@ mod tests {
     fn thai_layout_follows_a_language_system_tagged_dflt() {
         // Without DFLT the shaper falls back to latn, whose default language system has marks and
         // is shared by its CAT, MOL and ROM records. Cyrillic's default one has only `kern`.
-        let mut base = crate::script::INTER_REGULAR.to_vec();
+        let mut base = crate::script::inter_regular().to_vec();
         retag_script(&mut base, b"DFLT", b"zzzz");
         assert!(has_thai_layout(&base));
         let latn = script(&base, b"latn");
@@ -208,7 +208,7 @@ mod tests {
     /// as in a kerning-only subset, a face can't stack Thai vowels and tones.
     #[test]
     fn thai_layout_needs_mark_positioning_features() {
-        let inter = crate::script::INTER_REGULAR;
+        let inter = crate::script::inter_regular();
         assert!(has_thai_layout(inter), "Inter positions marks under its default script");
         let mut bytes = inter.to_vec();
         let table = gpos(&bytes);

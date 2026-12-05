@@ -518,7 +518,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
                     if matches!(c, '\n' | '\r') {
                         continue;
                     }
-                    if !pdfcraft_fonts::embedding::covers(pdfcraft_fonts::INTER_REGULAR, &c.to_string()) {
+                    if !pdfcraft_fonts::embedding::covers(pdfcraft_fonts::inter_regular(), &c.to_string()) {
                         return Err(SignError::Unsupported(format!(
                             "{}; sign without a visible appearance, or leave {what} out of it",
                             undrawable_message(&format!("{what} of the visible signature"), c)
@@ -569,7 +569,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
     let mut image = None;
     let mut fonts = Dict::new();
     let (font_tag, metrics) = if needs_unicode {
-        let tag = pdfcraft_fonts::embedding::embed(doc, &mut fonts, pdfcraft_fonts::INTER_REGULAR, "Inter")
+        let tag = pdfcraft_fonts::embedding::embed(doc, &mut fonts, pdfcraft_fonts::inter_regular(), "Inter")
             .map_err(|e| SignError::Pdf(format!("failed to embed signature font: {e}")))?;
         let font_dict = fonts
             .get(tag.as_bytes())
